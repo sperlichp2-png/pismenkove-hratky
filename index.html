@@ -370,7 +370,10 @@ const low=w=>{const o=wo(w);if(o){const m=o.replace(/^\s*(to je|slovo)\s+/i,'').
 const WSET=new Set(WORDS.map(w=>w.w));
 const sp=x=>{const o=wo(x);if(o)return o;const t=x.toLowerCase();if(WSET.has(x)&&S().wmode==='veta')return 'To je '+t+'.';return ', '+t.charAt(0).toUpperCase()+t.slice(1)+'.'};
 /* výchozí výslovnost slabik ověřená rodičem (hlas Antonín) */
-const SDEF={BE:'Slabika bbe.',BÓN:'Slabika bón, jako bonbón.',HA:'Slabika hha.',HR:'Slabika hrr, jako hrnek.',HU:'Slabika hhu.',KEV:'Slabika kef, jako mrkev.',LÉV:'Slabika léf, jako polévka.',LÓ:'Slabika ló, jako balónek.',MLÉ:'Slabika mlé, jako mléko.',MR:'Slabika mrr, jako mrkev.',O:'Slabika o, jako oko.',PI:'Slabika pí.',RU:'Slabika rru.',SO:'Slabika sso.',SRD:'Slabika srt, jako srdce.',SU:'Slabika ssu.',U:'Slabika u, jako ucho.',VA:'Slabika vva.',ZMR:'Slabika zmrr, jako zmrzlina.',ŽEC:'Slabika žets.'};
+/* holé slabiky (tleskání): zápisy, které hlas Antonín nehláskuje */
+const SRESP={SO:'sso',SU:'ssu',RU:'rru',VA:'vva',BE:'bbe',HA:'hha',HU:'hhu',PI:'pí',PY:'pí',KEV:'kef',LÉV:'léf',ŽEC:'žets',SRD:'srt',MR:'mrr',HR:'hrr',ZMR:'zmrr'};
+const tlesT=w=>{const tp=ST.tpron&&ST.tpron[w.w];if(tp)return tp;if(w.s.length<2)return spS(w.s[0]);return 'Slabiky: '+w.s.map(x=>(msV()&&SRESP[x])||x.toLowerCase()).join(', ')+'.'};
+const SDEF={PY:'Slabika pí.',BE:'Slabika bbe.',BÓN:'Slabika bón, jako bonbón.',HA:'Slabika hha.',HR:'Slabika hrr, jako hrnek.',HU:'Slabika hhu.',KEV:'Slabika kef, jako mrkev.',LÉV:'Slabika léf, jako polévka.',LÓ:'Slabika ló, jako balónek.',MLÉ:'Slabika mlé, jako mléko.',MR:'Slabika mrr, jako mrkev.',O:'Slabika o, jako oko.',PI:'Slabika pí.',RU:'Slabika rru.',SO:'Slabika sso.',SRD:'Slabika srt, jako srdce.',SU:'Slabika ssu.',U:'Slabika u, jako ucho.',VA:'Slabika vva.',ZMR:'Slabika zmrr, jako zmrzlina.',ŽEC:'Slabika žets.'};
 const sylEx=x=>{const w=WORDS.find(w=>w.s[0]===x&&w.s.length>1)||WORDS.find(w=>w.s.includes(x)&&w.s.length>1);return w?w.w.toLowerCase():''};
 const msV=()=>{if(FORCE_MS||audOn())return true;const e=engine();return !!(e.v&&/microsoft/i.test(e.v.name))};
 const spS=x=>(ST.spron&&ST.spron[x])||(msV()&&SDEF[x])||'Slabika '+x.toLowerCase()+'.';
@@ -528,7 +531,8 @@ function gNajdi(){const k=known().filter(l=>!(S().auto&&LONG[l]));if(k.length<2)
 
 /* --- 4 čtecí okénko --- */
 const O={c:0,v:0};
-function gOkenko(){const k=known();const C=k.filter(l=>!VOW.has(l)),V=k.filter(l=>VOW.has(l));
+const okOK=(c,v)=>!('ĎŤŇ'.includes(c)&&'IÍYÝĚ'.includes(v));
+function gOkenko(){const k=known();const C=k.filter(l=>!VOW.has(l)&&!'QWX'.includes(l)),V=k.filter(l=>VOW.has(l));
   if(!C.length||!V.length)return empty('Okénko potřebuje aspoň jednu souhlásku (např. M) a jednu samohlásku (např. A).');
   O.c%=C.length;O.v%=V.length;const s=()=>C[O.c]+V[O.v];
   stage().innerHTML='<div class="okno"><div class="kol"><button class="ar" id="cu" aria-label="nahoru">▲</button><span class="tile xl '+col(C[O.c])+'" style="display:grid;place-items:center">'+disp(C[O.c])+'</span><button class="ar" id="cd" aria-label="dolů">▼</button></div>'
@@ -538,7 +542,7 @@ function gOkenko(){const k=known();const C=k.filter(l=>!VOW.has(l)),V=k.filter(l
   const mv=(key,d,len)=>{O[key]=(O[key]+d+len)%len;gOkenko();say(spS(s()))};
   $('cu').onclick=()=>mv('c',-1,C.length);$('cd').onclick=()=>mv('c',1,C.length);$('vu').onclick=()=>mv('v',-1,V.length);$('vd').onclick=()=>mv('v',1,V.length);
   $('syl').onclick=()=>say(spS(s()));
-  $('quiz').onclick=()=>{const all=[];C.forEach(c=>V.forEach(v=>all.push(c+v)));if(all.length<2)return;
+  $('quiz').onclick=()=>{const all=[];C.forEach(c=>V.forEach(v=>{if(okOK(c,v))all.push(c+v)}));if(all.length<2)return;
     const t=draw('slab',all,x=>x),o=shuf([t,...shuf(all.filter(x=>x!==t)).slice(0,2)]);
     $('qz').innerHTML='<div class="tools">'+hearBtn('qh')+'</div><div class="row" id="qo">'+o.map(x=>'<button class="syl s" data-s="'+x+'">'+disp(x)+'</button>').join('')+'</div>';
     const play=()=>say(spS(t));play();$('qh').onclick=play;let done=false;
@@ -569,8 +573,8 @@ function gTleskani(){const w=draw('tles',WORDS.filter(x=>x.s.length<=4),x=>x.w);
   $('cl').onclick=()=>{if(done)return;if(n<6){n++;dots();tone(true)}};
   $('rs').onclick=()=>{n=0;dots()};
   $('ok').onclick=()=>{if(done||!n)return;
-    if(n===w.s.length){done=true;$('pic').classList.add('pop');$('res').innerHTML=w.s.map(s=>'<span class="mt c3" style="margin:3px">'+disp(s)+'</span>').join(' ');say(w.s.map(low));win('tleskani');nextBtn(gTleskani)}
-    else{miss('tleskani','W:'+w.w,$('cd'));$('res').innerHTML=w.s.map(()=>'👏').join(' ');say(w.s.map(low));n=0;setTimeout(dots,300);again('tles',w.w)}}}
+    if(n===w.s.length){done=true;$('pic').classList.add('pop');$('res').innerHTML=w.s.map(s=>'<span class="mt c3" style="margin:3px">'+disp(s)+'</span>').join(' ');say(tlesT(w));win('tleskani');nextBtn(gTleskani)}
+    else{miss('tleskani','W:'+w.w,$('cd'));$('res').innerHTML=w.s.map(()=>'👏').join(' ');say(tlesT(w));n=0;setTimeout(dots,300);again('tles',w.w)}}}
 
 /* --- 7 čtu a ukážu --- */
 function gCteni(){const p=fullW();if(p.length<3)return empty('Pro čtení jsou potřeba aspoň tři slova ze zapnutých písmen. Zapněte další písmeno.');
@@ -729,24 +733,25 @@ $('gf').onsubmit=e=>{e.preventDefault();if(+$('ga').value!==ans){$('gm').textCon
   if(gateNext==='add'){const p=newP('Dítě '+(ST.profiles.length+1),AVS[ST.profiles.length%AVS.length]);ST.profiles.push(p);ST.cur=p.id;save();openSet('dite')}else openSet()};
 let vsec='W',vOnly=false;
 const SYLS=[...new Set(WORDS.flatMap(w=>w.s))].sort((a,b)=>a.localeCompare(b,'cs'));
-function vDef(k){const t=k[0],v=k.slice(2);return t==='L'?(msV()&&NAME_MS[v])||NAME[v]:t==='N'?'Číslo '+NW[+v]+'.':t==='S'?(msV()&&SDEF[v])||'Slabika '+v.toLowerCase()+'.':WDEF[v]||v.toLowerCase()}
-function vCur(k){const t=k[0],v=k.slice(2);return t==='L'?pn(v):t==='N'?numS(+v):t==='S'?spS(v):(ST.wpron&&ST.wpron[v])||vDef(k)}
-function setPron(k,val){const t=k[0],v=k.slice(2);val=(val||'').trim();const m=t==='L'?'pron':t==='N'?'npron':t==='S'?'spron':'wpron';ST[m]=ST[m]||{};
+function vDef(k){const t=k[0],v=k.slice(2);if(t==='T'){const sv=ST.tpron;ST.tpron=null;const r=tlesT(WORDS.find(w=>w.w===v));ST.tpron=sv;return r}return t==='L'?(msV()&&NAME_MS[v])||NAME[v]:t==='N'?'Číslo '+NW[+v]+'.':t==='S'?(msV()&&SDEF[v])||'Slabika '+v.toLowerCase()+'.':WDEF[v]||v.toLowerCase()}
+function vCur(k){const t=k[0],v=k.slice(2);if(t==='T')return tlesT(WORDS.find(w=>w.w===v));return t==='L'?pn(v):t==='N'?numS(+v):t==='S'?spS(v):(ST.wpron&&ST.wpron[v])||vDef(k)}
+function setPron(k,val){const t=k[0],v=k.slice(2);val=(val||'').trim();const m=t==='L'?'pron':t==='N'?'npron':t==='S'?'spron':t==='T'?'tpron':'wpron';ST[m]=ST[m]||{};
   if(!val||val===vDef(k))delete ST[m][t==='N'?+v:v];else ST[m][t==='N'?+v:v]=val;save()}
-function playK(k){const t=k[0],v=k.slice(2);if(t==='L')sayLn(v,S().lfull);else if(t==='N'||t==='S')say(vCur(k));else say(sp(v))}
-function vReport(){const keep=vsec;const out=['Písmenkové hrátky – test výslovnosti'];const names={L:'Písmena',W:'Slova',S:'Slabiky',N:'Čísla'};
-  ['L','W','S','N'].forEach(k=>{vsec=k;const it=vItems();const done=it.filter(x=>ST.pok&&ST.pok[x.k]);
+function playK(k){const t=k[0],v=k.slice(2);if(t==='L')sayLn(v,S().lfull);else if(t==='N'||t==='S'||t==='T')say(vCur(k));else say(sp(v))}
+function vReport(){const keep=vsec;const out=['Písmenkové hrátky – test výslovnosti'];const names={T:'Tleskání',L:'Písmena',W:'Slova',S:'Slabiky',N:'Čísla'};
+  ['L','W','S','T','N'].forEach(k=>{vsec=k;const it=vItems();const done=it.filter(x=>ST.pok&&ST.pok[x.k]);
     if(!done.length){out.push(names[k]+': neprocházeno');return}
     const bad=it.filter(x=>!(ST.pok&&ST.pok[x.k]));out.push(names[k]+' – problém ('+bad.length+'/'+it.length+'): '+(bad.length?bad.map(x=>x.lab).join(', '):'žádný'))});
-  vsec='L';const ed=[];['L','W','S','N'].forEach(k=>{vsec=k;vItems().filter(x=>x.cur!==x.def).forEach(x=>ed.push(x.lab+' → '+x.cur))});
+  vsec='L';const ed=[];['L','W','S','T','N'].forEach(k=>{vsec=k;vItems().filter(x=>x.cur!==x.def).forEach(x=>ed.push(x.lab+' → '+x.cur))});
   out.push('Vlastní úpravy: '+(ed.length?ed.join('; '):'žádné'));
   const e=engine();out.push('Hlas: '+(e.c?'Claude '+e.c:e.v?e.v.name:'výchozí zařízení'));vsec=keep;return out.join('\n')}
-function vVar(k){const t=k[0],v=k.slice(2),d=vDef(k);
+function vVar(k){const t=k[0],v=k.slice(2),d=vDef(k);if(t==='T'){const w=WORDS.find(x=>x.w===v);return [...new Set([d,'Slabiky: '+w.s.map(x=>x.toLowerCase()).join(', ')+'.',w.s.map(x=>'Slabika '+((msV()&&SRESP[x])||x.toLowerCase())+'.').join(' ')])]}
   if(t==='L'){const ex=WORDS.find(w=>w.g[0]===v);return [...new Set([d,v,v.toLowerCase(),d.toUpperCase()].concat(ex?[d+', jako '+ex.w.toLowerCase(),v+', jako '+ex.w.toLowerCase()]:[]))]}
   if(t==='N'){const w=NW[+v],c=w.charAt(0).toUpperCase()+w.slice(1);return [...new Set([d,'Číslo '+c+'!',c+'.',', '+c+'.',w+', '+w+'.',String(+v)+'.'])]}
   const w=v.toLowerCase(),c=w.charAt(0).toUpperCase()+w.slice(1);if(t==='S'&&v==='PI')return ['Slabika pí.','Slabika pý.','Slabika pij.','Slabika pyy.','Slabika py.','Slabika py, jako pytel.','Slabika pi, pi.','Slabika pi, jako pila.'];
   if(t==='S'){const ex=sylEx(v),dbl=w.charAt(0)+w,LV={a:'á',e:'é',i:'í',o:'ó',u:'ú',y:'ý'},lg=w.replace(/[aeiouy](?!.*[aeiouy])/,m=>LV[m]);return [...new Set([d,'Slabika '+dbl+'.','Slabika '+lg+'.','Slabika '+w+'-'+w+'.','Slabika '+w+w.slice(-1)+'.','Slabika '+w+'.'].concat(ex?['Slabika '+w+', jako '+ex+'.']:[]).concat(['Slabika, '+w+'.','Slabika '+c+'!',c+'.'],ex?[w+', jako '+ex+'.']:[]))]}return [...new Set([d,w,'To je '+w+'.',c+'!','Slovo '+w+'.',c+', '+w+'.','„'+c+'“'])]}
 function vItems(){if(vsec==='L')return ALPHA.map(g=>({k:'L:'+g,lab:g,def:NAME[g],cur:pn(g)}));
+  if(vsec==='T')return WORDS.map(w=>({k:'T:'+w.w,lab:w.s.join('-'),e:w.e,def:vDef('T:'+w.w),cur:vCur('T:'+w.w)}));
   if(vsec==='N')return NW.map((x,i)=>({k:'N:'+i,lab:String(i),def:vDef('N:'+i),cur:vCur('N:'+i)}));
   if(vsec==='S')return SYLS.map(x=>({k:'S:'+x,lab:x,def:vDef('S:'+x),cur:vCur('S:'+x)}));
   return WORDS.map(w=>({k:'W:'+w.w,lab:w.w,e:w.e,def:vDef('W:'+w.w),cur:vCur('W:'+w.w)}))}
@@ -792,7 +797,7 @@ function drawSet(){const el=$('setIn');const p=P();
     +'<label class="chk"><input type="checkbox" id="vLf"'+(s.lfull?' checked':'')+'> Písmena číst jako „písmenko el“ (jinak jen „el“)</label>'
     +'<label>Slova číst: <select id="vWm"><option value="slovo"'+(s.wmode!=='veta'?' selected':'')+'>samostatně („Pes.“)</option><option value="veta"'+(s.wmode==='veta'?' selected':'')+'>ve větě („To je pes.“)</option></select></label>'
     +'<p class="note">Tip: zapněte „jen nezaškrtnuté“ a problémová slova a písmena si přehrajte znovu. Obě volby si můžete přepínat a porovnat.</p>'
-    +'<div class="ptabs" id="vsec">'+[['L','Písmena'],['W','Slova'],['S','Slabiky'],['N','Čísla']].map(([k,l])=>'<button data-v="'+k+'" aria-pressed="'+(vsec===k)+'">'+l+'</button>').join('')+'</div>'
+    +'<div class="ptabs" id="vsec">'+[['L','Písmena'],['W','Slova'],['S','Slabiky'],['T','Tleskání'],['N','Čísla']].map(([k,l])=>'<button data-v="'+k+'" aria-pressed="'+(vsec===k)+'">'+l+'</button>').join('')+'</div>'
     +'<p><b>Zkontrolováno '+ok+' / '+it.length+'</b> · upraveno '+ch+'</p><div class="tools" style="justify-content:flex-start"><button class="btn" id="vAll">▶ Přehrát vše</button><button class="btn" id="vStop">■ Stop</button><label class="chk" style="margin:0"><input type="checkbox" id="vOnly"'+(vOnly?' checked':'')+'> jen nezaškrtnuté</label></div>'
     +'<div class="tools" style="justify-content:flex-start"><button class="btn main" id="vRep">📋 Zkopírovat výsledek pro Claude</button></div><textarea id="vOut" readonly style="display:none;width:100%;min-height:140px;font-size:14px;margin-top:8px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px"></textarea>'
     +'<div id="vt">'+it.filter(x=>!vOnly||!(ST.pok&&ST.pok[x.k])).map(x=>'<div class="rw tr'+(ST.pok&&ST.pok[x.k]?' ok':'')+(x.cur!==x.def?' ch':'')+'" data-k="'+esc(x.k)+'"><span class="lab">'+(x.e?'<span style="font-size:26px">'+x.e+'</span> ':'')+esc(x.lab)+'</span><input type="text" value="'+esc(x.cur)+'" maxlength="40" aria-label="výslovnost '+esc(x.lab)+'"><button class="btn" data-a="p" aria-label="přehrát">▶</button><button class="btn" data-a="v" aria-label="zkusit jinak">🔀</button><button class="btn" data-a="r" aria-label="výchozí">↺</button><button class="btn" data-a="o" aria-label="zkontrolováno">✔</button></div>').join('')+'</div>'}
@@ -844,7 +849,7 @@ function bindSet(){const p=P();const set=(k,v)=>{p.set[k]=v;save();drawSet()};co
     q('vOnly').onchange=e=>{vOnly=e.target.checked;drawSet()};
     q('vRep').onclick=()=>{const txt=vReport();const o=q('vOut');o.style.display='block';o.value=txt;o.focus();o.select();
       try{navigator.clipboard.writeText(txt).then(()=>{q('vRep').textContent='✔ Zkopírováno – vložte do chatu s Claude'},()=>{q('vRep').textContent='Označte text níže a zkopírujte'})}catch(e){q('vRep').textContent='Označte text níže a zkopírujte'}};
-    q('vAll').onclick=()=>say(vItems().map(x=>{const t=x.k[0],v=x.k.slice(2);return t==='L'?', '+ln(v,S().lfull)+'.':t==='N'||t==='S'?x.cur:sp(v)}));
+    q('vAll').onclick=()=>say(vItems().map(x=>{const t=x.k[0],v=x.k.slice(2);return t==='L'?', '+ln(v,S().lfull)+'.':t==='N'||t==='S'||t==='T'?x.cur:sp(v)}));
     const row=e=>e.target.closest('[data-k]');
     q('vt').onchange=e=>{const r=row(e);if(!r)return;setPron(r.dataset.k,e.target.value);r.classList.toggle('ch',e.target.value.trim()&&e.target.value.trim()!==vDef(r.dataset.k));playK(r.dataset.k)};
     q('vt').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const r=row(e),k=r.dataset.k;
@@ -864,6 +869,7 @@ window.__allTexts=function(){const T=new Set(),A=x=>{if(x)T.add(x)};const old=FO
   WORDS.forEach(w=>{A(sp(w.w));A(low(w.w));A('To je '+low(w.w));A(low(w.w)+' začíná na písmenko '+pn(w.g[0])+'.')});
   const syl=new Set(WORDS.flatMap(w=>w.s));const C=ALPHA.filter(l=>!VOW.has(l)),V=ALPHA.filter(l=>VOW.has(l));C.forEach(c=>V.forEach(v=>syl.add(c+v)));
   syl.forEach(x=>{A(spS(x));A(low(x))});
+  WORDS.forEach(w=>A(tlesT(w)));
   NW.forEach((x,i)=>{A(numS(i));A('Číslo '+numW(i)+' je tvoje!');A(x)});
   for(let a=0;a<=20;a++)for(let b=0;a+b<=20;b++){A(nwd(a)+' plus '+nwd(b));A(nwd(a)+' plus '+nwd(b)+' je '+nwd(a+b))}
   for(let a=0;a<=20;a++)for(let b=0;b<=a;b++){A(nwd(a)+' mínus '+nwd(b));A(nwd(a)+' mínus '+nwd(b)+' je '+nwd(a-b))}
